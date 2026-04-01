@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vocab Blast</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@400;500;600&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#050a1a; color:#fff; font-family:'Inter',sans-serif; overflow:hidden; height:100vh; width:100vw; }
+  #starfield { position:fixed; inset:0; z-index:0; pointer-events:none; }
+
+  .screen { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; overflow-y:auto; padding:1.2rem 1rem 2rem; }
+  .screen.hidden { display:none; }
+  #start-screen { background:linear-gradient(180deg,#050a1a 0%,#0a1540 100%); }
+  #gameover-screen,#win-screen { justify-content:center; background:rgba(5,10,26,.92); backdrop-filter:blur(12px); }
+
+  .logo { font-family:'Orbitron',sans-serif; font-size:clamp(1.8rem,4.5vw,3rem); font-weight:900; letter-spacing:.08em; color:#fff; text-shadow:0 0 40px #4f8aff,0 0 80px #4f8aff44; margin-top:.5rem; margin-bottom:.15rem; flex-shrink:0; }
+  .logo span { color:#f7c948; text-shadow:0 0 40px #f7c94888; }
+  .tagline { font-size:.78rem; color:#8899cc; letter-spacing:.15em; text-transform:uppercase; margin-bottom:1.2rem; flex-shrink:0; }
+
+  /* two-column layout */
+  .start-layout { display:flex; gap:1rem; width:100%; max-width:880px; align-items:flex-start; }
+
+  /* LEFT lesson panel */
+  .lesson-panel { flex:1 1 0; min-width:0; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); border-radius:14px; display:flex; flex-direction:column; overflow:hidden; }
+  .lesson-panel-header { padding:.7rem 1rem; border-bottom:1px solid rgba(255,255,255,.07); display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
+  .lesson-panel-header h3 { font-family:'Orbitron',sans-serif; font-size:.62rem; letter-spacing:.2em; color:#8899cc; text-transform:uppercase; }
+  .header-actions { display:flex; gap:.4rem; }
+  .tiny-btn { font-size:.68rem; padding:.22rem .55rem; background:rgba(79,138,255,.12); border:1px solid rgba(79,138,255,.3); border-radius:5px; color:#aab8dd; cursor:pointer; transition:all .15s; }
+  .tiny-btn:hover { background:rgba(79,138,255,.25); color:#fff; }
+  .tiny-btn.danger { background:rgba(255,79,106,.1); border-color:rgba(255,79,106,.3); color:#ff8ca0; }
+  .tiny-btn.danger:hover { background:rgba(255,79,106,.22); }
+
+  .lesson-list { overflow-y:auto; max-height:calc(100vh - 240px); padding:.45rem; display:flex; flex-direction:column; gap:.3rem; }
+  .lesson-list::-webkit-scrollbar { width:3px; }
+  .lesson-list::-webkit-scrollbar-thumb { background:rgba(79,138,255,.3); border-radius:3px; }
+
+  .lesson-row { display:flex; align-items:center; gap:.55rem; padding:.5rem .7rem; border-radius:8px; border:1px solid transparent; cursor:pointer; transition:all .17s; user-select:none; }
+  .lesson-row:hover { background:rgba(79,138,255,.1); border-color:rgba(79,138,255,.25); }
+  .lesson-row.selected { background:rgba(79,138,255,.2); border-color:#4f8aff; box-shadow:0 0 8px rgba(79,138,255,.2); }
+  .lesson-check { width:17px; height:17px; flex-shrink:0; border:1.5px solid rgba(255,255,255,.22); border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:.65rem; transition:all .15s; }
+  .lesson-row.selected .lesson-check { background:#4f8aff; border-color:#4f8aff; color:#fff; }
+  .lesson-info { flex:1; min-width:0; }
+  .lesson-num { font-size:.6rem; color:#6677aa; font-family:'Orbitron',sans-serif; letter-spacing:.1em; display:block; margin-bottom:1px; }
+  .lesson-title { font-size:.8rem; color:#ccd5ee; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+  .lesson-row.selected .lesson-title { color:#fff; }
+  .lesson-wcount { font-size:.68rem; color:#8899cc; flex-shrink:0; background:rgba(255,255,255,.06); padding:.12rem .38rem; border-radius:4px; }
+
+  /* RIGHT panel */
+  .right-panel { flex:0 0 220px; display:flex; flex-direction:column; gap:.85rem; }
+  .panel-box { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.1); border-radius:13px; padding:.9rem; }
+  .panel-box h3 { font-family:'Orbitron',sans-serif; font-size:.6rem; letter-spacing:.2em; color:#8899cc; text-transform:uppercase; margin-bottom:.7rem; }
+
+  /* pool summary */
+  .pool-count { font-family:'Orbitron',sans-serif; font-size:2.2rem; font-weight:900; color:#f7c948; line-height:1; }
+  .pool-sub { font-size:.72rem; color:#8899cc; margin-top:.15rem; }
+  .pool-lessons { font-size:.68rem; color:#6677aa; margin-top:.3rem; line-height:1.4; max-height:54px; overflow:hidden; }
+  .pool-warning { font-size:.68rem; color:#ff8c42; background:rgba(255,140,66,.08); border:1px solid rgba(255,140,66,.2); border-radius:5px; padding:.28rem .55rem; display:none; margin-top:.4rem; }
+  .pool-warning.show { display:block; }
+
+  /* options */
+  .opt-field { margin-bottom:.6rem; }
+  .opt-field:last-child { margin-bottom:0; }
+  .opt-field label { font-size:.62rem; letter-spacing:.12em; text-transform:uppercase; color:#8899cc; display:block; margin-bottom:.3rem; }
+  .opt-field select { width:100%; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.15); border-radius:6px; color:#fff; padding:.38rem .55rem; font-size:.8rem; cursor:pointer; outline:none; }
+  .opt-field select option { background:#0a1540; }
+
+  /* json drop */
+  .json-drop { border:1.5px dashed rgba(79,138,255,.3); border-radius:9px; padding:.65rem; cursor:pointer; transition:all .2s; background:rgba(79,138,255,.03); position:relative; text-align:center; }
+  .json-drop:hover,.json-drop.drag-over { border-color:#4f8aff; background:rgba(79,138,255,.1); }
+  .json-drop input[type=file] { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
+  .json-drop-title { font-size:.75rem; color:#aab8dd; font-weight:500; display:block; }
+  .json-drop-sub { font-size:.64rem; color:#8899cc; margin-top:2px; display:block; }
+  .json-drop-sub a { color:#4f8aff; text-decoration:none; }
+  .json-status { font-size:.7rem; padding:.22rem .55rem; border-radius:5px; display:none; margin-top:.45rem; text-align:center; }
+  .json-status.ok  { display:block; background:rgba(79,255,176,.1); color:#4fffb0; border:1px solid rgba(79,255,176,.2); }
+  .json-status.err { display:block; background:rgba(255,79,106,.1); color:#ff4f6a; border:1px solid rgba(255,79,106,.2); }
+
+  /* launch */
+  .btn-launch { font-family:'Orbitron',sans-serif; font-size:.88rem; font-weight:700; letter-spacing:.1em; color:#050a1a; background:linear-gradient(135deg,#f7c948,#ff8c42); border:none; border-radius:50px; padding:.8rem 0; cursor:pointer; transition:transform .15s,box-shadow .15s; box-shadow:0 4px 18px rgba(247,201,72,.28); width:100%; flex-shrink:0; }
+  .btn-launch:hover { transform:scale(1.03); box-shadow:0 6px 26px rgba(247,201,72,.48); }
+  .btn-launch:active { transform:scale(.97); }
+  .btn-launch:disabled { background:linear-gradient(135deg,#444,#333); color:#666; box-shadow:none; cursor:not-allowed; transform:none; }
+
+  /* game screen */
+  #game-screen { padding:0; background:transparent; justify-content:flex-start; overflow:hidden; }
+  #game-canvas { position:absolute; inset:0; z-index:1; }
+
+  #hud { position:absolute; top:0; left:0; right:0; z-index:20; display:flex; align-items:stretch; background:rgba(5,10,26,.88); border-bottom:1px solid rgba(79,138,255,.2); backdrop-filter:blur(8px); padding:.5rem 1rem; }
+  .hud-stat { display:flex; flex-direction:column; align-items:center; padding:0 .85rem; border-right:1px solid rgba(255,255,255,.07); }
+  .hud-stat:last-child { border-right:none; }
+  .hud-label { font-size:.56rem; letter-spacing:.12em; text-transform:uppercase; color:#8899cc; }
+  .hud-val { font-family:'Orbitron',sans-serif; font-size:1rem; font-weight:700; color:#fff; line-height:1.2; }
+  .hud-question-wrap { flex:1; display:flex; align-items:center; justify-content:center; padding:0 .75rem; }
+  #hud-question { font-size:clamp(.82rem,2vw,1.05rem); font-weight:600; color:#fff; text-align:center; line-height:1.3; }
+  .hud-label-q { font-size:.56rem; letter-spacing:.12em; text-transform:uppercase; color:#f7c948; text-align:center; margin-bottom:1px; }
+
+  #timer-bar-wrap { position:absolute; top:0; left:0; right:0; height:3px; z-index:25; background:rgba(255,255,255,.05); }
+  #timer-bar { height:100%; background:linear-gradient(90deg,#4f8aff,#a78bfa); }
+
+  /* results */
+  .result-title { font-family:'Orbitron',sans-serif; font-size:clamp(1.8rem,5vw,3rem); font-weight:900; margin-bottom:.4rem; }
+  .result-title.danger { color:#ff4f6a; text-shadow:0 0 40px #ff4f6a66; }
+  .result-title.success { color:#4fffb0; text-shadow:0 0 40px #4fffb066; }
+  .result-sub { font-size:.9rem; color:#8899cc; margin-bottom:1.4rem; }
+  .stats-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:.75rem; margin-bottom:1.5rem; width:100%; max-width:400px; }
+  .stat-box { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); border-radius:11px; padding:.85rem; text-align:center; }
+  .stat-box-val { font-family:'Orbitron',sans-serif; font-size:1.5rem; font-weight:700; color:#f7c948; display:block; }
+  .stat-box-label { font-size:.62rem; color:#8899cc; text-transform:uppercase; letter-spacing:.1em; margin-top:.2rem; }
+  .btn-row { display:flex; gap:.75rem; flex-wrap:wrap; justify-content:center; }
+  .btn-secondary { font-family:'Orbitron',sans-serif; font-size:.72rem; font-weight:700; letter-spacing:.1em; color:#fff; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.2); border-radius:50px; padding:.7rem 1.6rem; cursor:pointer; transition:all .15s; }
+  .btn-secondary:hover { background:rgba(255,255,255,.15); }
+  .result-btn-launch { font-family:'Orbitron',sans-serif; font-size:.8rem; font-weight:700; letter-spacing:.1em; color:#050a1a; background:linear-gradient(135deg,#f7c948,#ff8c42); border:none; border-radius:50px; padding:.7rem 2rem; cursor:pointer; transition:transform .15s,box-shadow .15s; box-shadow:0 4px 16px rgba(247,201,72,.3); }
+  .result-btn-launch:hover { transform:scale(1.04); box-shadow:0 6px 24px rgba(247,201,72,.48); }
+
+  #feedback { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-family:'Orbitron',sans-serif; font-size:1.8rem; font-weight:900; pointer-events:none; z-index:50; opacity:0; }
+  #feedback.show { opacity:1; animation:feedpop .6s ease forwards; }
+  @keyframes feedpop { 0%{opacity:1;transform:translate(-50%,-50%) scale(.8);} 40%{opacity:1;transform:translate(-50%,-80%) scale(1.1);} 100%{opacity:0;transform:translate(-50%,-120%) scale(.9);} }
+
+  #streak-badge { position:absolute; top:68px; right:1rem; z-index:30; font-family:'Orbitron',sans-serif; font-size:.7rem; font-weight:700; color:#f7c948; background:rgba(247,201,72,.1); border:1px solid rgba(247,201,72,.3); border-radius:50px; padding:.32rem .8rem; display:none; }
+  #streak-badge.show { display:block; animation:streakpop .3s ease; }
+  @keyframes streakpop { from{transform:scale(.6);} to{transform:scale(1);} }
+
+  #pause-overlay { position:absolute; inset:0; background:rgba(5,10,26,.7); z-index:40; display:none; flex-direction:column; align-items:center; justify-content:center; backdrop-filter:blur(4px); }
+  #pause-overlay.show { display:flex; }
+  #pause-overlay h2 { font-family:'Orbitron',sans-serif; font-size:1.8rem; margin-bottom:1rem; }
+
+  #start-screen::-webkit-scrollbar { width:4px; }
+  #start-screen::-webkit-scrollbar-thumb { background:rgba(79,138,255,.3); border-radius:4px; }
+
+  /* ── mode picker ── */
+  .mode-grid { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; }
+  .mode-card { padding:.65rem .7rem; border-radius:9px; border:1px solid rgba(255,255,255,.12); cursor:pointer; transition:all .18s; background:rgba(255,255,255,.03); }
+  .mode-card:hover { background:rgba(79,138,255,.12); border-color:rgba(79,138,255,.4); }
+  .mode-card.active { border-color:#4f8aff; background:rgba(79,138,255,.22); box-shadow:0 0 10px rgba(79,138,255,.25); }
+  .mode-card .mode-icon { font-size:1.1rem; display:block; margin-bottom:.25rem; }
+  .mode-card .mode-name { font-size:.78rem; font-weight:600; color:#ccd5ee; display:block; }
+  .mode-card.active .mode-name { color:#fff; }
+  .mode-card .mode-desc { font-size:.63rem; color:#8899cc; display:block; margin-top:.15rem; line-height:1.35; }
+  .opt-field.timed-only, .opt-field.classic-only { transition:opacity .2s; }
+
+  /* countdown timer on HUD */
+  #hud-timer-wrap { display:none; align-items:center; justify-content:center; flex-direction:column; padding:0 .85rem; border-right:1px solid rgba(255,255,255,.07); min-width:68px; }
+  #hud-timer-wrap.show { display:flex; }
+  #hud-timer-val { font-family:'Orbitron',sans-serif; font-size:1rem; font-weight:700; line-height:1.2; color:#fff; }
+  #hud-timer-val.urgent { color:#ff4f6a; animation:urgentpulse .5s ease infinite alternate; }
+  @keyframes urgentpulse { from{opacity:1;} to{opacity:.4;} }
+
+  /* endless round badge */
+  #round-badge { position:absolute; top:68px; left:1rem; z-index:30; font-family:'Orbitron',sans-serif; font-size:.68rem; font-weight:700; color:#a78bfa; background:rgba(167,139,250,.1); border:1px solid rgba(167,139,250,.3); border-radius:50px; padding:.3rem .8rem; display:none; }
+  #round-badge.show { display:block; }
+</style>
+</head>
+<body>
+<canvas id="starfield"></canvas>
+
+<!-- ══ START SCREEN ══ -->
+<div id="start-screen" class="screen">
+  <div class="logo">VOCAB <span>BLAST</span></div>
+  <div class="tagline">Wordly Wise 3000 · Book 3</div>
+
+  <div class="start-layout">
+    <!-- LEFT: lesson list -->
+    <div class="lesson-panel">
+      <div class="lesson-panel-header">
+        <h3>Select lessons to play</h3>
+        <div class="header-actions">
+          <button class="tiny-btn" onclick="selectAll()">All</button>
+          <button class="tiny-btn danger" onclick="clearAll()">Clear</button>
+        </div>
+      </div>
+      <div class="lesson-list" id="lesson-list"></div>
+    </div>
+
+    <!-- RIGHT: summary + options + json + launch -->
+    <div class="right-panel">
+      <div class="panel-box">
+        <h3>Word Pool</h3>
+        <div class="pool-count" id="pool-count">0</div>
+        <div class="pool-sub" id="pool-sub">words selected</div>
+        <div class="pool-lessons" id="pool-lessons">Select at least one lesson to begin</div>
+        <div class="pool-warning" id="pool-warning">Need more words than choices — select more lessons or reduce asteroid choices</div>
+      </div>
+
+      <div class="panel-box">
+        <h3>Game Mode</h3>
+        <div class="mode-grid">
+          <div class="mode-card active" id="mode-classic" onclick="setMode('classic')">
+            <span class="mode-icon">🚀</span>
+            <span class="mode-name">Classic</span>
+            <span class="mode-desc">Blast all words, track lives &amp; score</span>
+          </div>
+          <div class="mode-card" id="mode-timed" onclick="setMode('timed')">
+            <span class="mode-icon">⏱️</span>
+            <span class="mode-name">Timed</span>
+            <span class="mode-desc">Answer as many as you can before time runs out</span>
+          </div>
+          <div class="mode-card" id="mode-endless" onclick="setMode('endless')" style="grid-column:span 2">
+            <span class="mode-icon">🔁</span>
+            <span class="mode-name">Endless</span>
+            <span class="mode-desc">Cycle through all words, then loop — no lives, no end</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-box">
+        <h3>Game Options</h3>
+        <div class="opt-field timed-only" id="opt-duration-wrap" style="display:none">
+          <label>Time limit</label>
+          <select id="opt-duration">
+            <option value="60">1 minute</option>
+            <option value="90">90 seconds</option>
+            <option value="120" selected>2 minutes</option>
+            <option value="180">3 minutes</option>
+            <option value="300">5 minutes</option>
+          </select>
+        </div>
+        <div class="opt-field">
+          <label>Choices per asteroid</label>
+          <select id="opt-choices" onchange="updatePoolSummary()">
+            <option value="3">3 choices</option>
+            <option value="4" selected>4 choices</option>
+            <option value="5">5 choices</option>
+          </select>
+        </div>
+        <div class="opt-field">
+          <label>Speed</label>
+          <select id="opt-speed">
+            <option value="slow">Slow</option>
+            <option value="normal" selected>Normal</option>
+            <option value="fast">Fast</option>
+          </select>
+        </div>
+        <div class="opt-field classic-only" id="opt-lives-wrap">
+          <label>Lives</label>
+          <select id="opt-lives">
+            <option value="2">2</option>
+            <option value="3" selected>3</option>
+            <option value="5">5</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="panel-box" style="padding:.8rem">
+        <h3>Load Custom JSON</h3>
+        <div class="json-drop" id="json-drop">
+          <input type="file" accept=".json,application/json" id="json-file-input">
+          <span class="json-drop-title">📂 Drop JSON file here</span>
+          <span class="json-drop-sub"><a href="#" onclick="downloadSample(event)">Download sample ↓</a></span>
+        </div>
+        <div class="json-status" id="json-status"></div>
+      </div>
+
+      <button class="btn-launch" id="launch-btn" onclick="launchGame()" disabled>SELECT A LESSON →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ GAME SCREEN ══ -->
+<div id="game-screen" class="screen hidden">
+  <div id="timer-bar-wrap"><div id="timer-bar"></div></div>
+  <div id="hud">
+    <div id="hud-timer-wrap">
+      <div class="hud-label">Time</div>
+      <div id="hud-timer-val">2:00</div>
+    </div>
+    <div class="hud-stat" style="min-width:60px">
+      <div class="hud-label">Score</div>
+      <div class="hud-val" id="hud-score">0</div>
+    </div>
+    <div class="hud-stat" style="min-width:52px" id="hud-left-wrap">
+      <div class="hud-label">Left</div>
+      <div class="hud-val" id="hud-left">0</div>
+    </div>
+    <div class="hud-question-wrap">
+      <div>
+        <div class="hud-label-q">What is the definition of…</div>
+        <div id="hud-question">—</div>
+      </div>
+    </div>
+    <div class="hud-stat classic-hud" style="min-width:68px" id="hud-lives-wrap">
+      <div class="hud-label">Lives</div>
+      <div class="hud-val" id="hud-lives">♥♥♥</div>
+    </div>
+    <div class="hud-stat" style="min-width:52px; cursor:pointer" onclick="togglePause()">
+      <div class="hud-label">Pause</div>
+      <div class="hud-val">⏸</div>
+    </div>
+  </div>
+  <canvas id="game-canvas"></canvas>
+  <div id="feedback"></div>
+  <div id="streak-badge"></div>
+  <div id="round-badge"></div>
+  <div id="pause-overlay">
+    <h2>PAUSED</h2>
+    <button class="btn-secondary" onclick="togglePause()">Resume</button>
+  </div>
+</div>
+
+<!-- ══ GAME OVER ══ -->
+<div id="gameover-screen" class="screen hidden">
+  <div class="result-title danger" id="go-title">GAME OVER</div>
+  <div class="result-sub" id="go-sub">The asteroids got through!</div>
+  <div class="stats-grid">
+    <div class="stat-box"><span class="stat-box-val" id="go-score">0</span><span class="stat-box-label">Score</span></div>
+    <div class="stat-box"><span class="stat-box-val" id="go-correct">0</span><span class="stat-box-label">Correct</span></div>
+    <div class="stat-box"><span class="stat-box-val" id="go-streak">0</span><span class="stat-box-label">Best Streak</span></div>
+  </div>
+  <div class="btn-row">
+    <button class="btn-secondary" onclick="showStart()">Menu</button>
+    <button class="result-btn-launch" onclick="launchGame()">Try Again</button>
+  </div>
+</div>
+
+<!-- ══ WIN ══ -->
+<div id="win-screen" class="screen hidden">
+  <div class="result-title success" id="win-title">ALL CLEAR!</div>
+  <div class="result-sub" id="win-sub">You blasted every asteroid!</div>
+  <div class="stats-grid">
+    <div class="stat-box"><span class="stat-box-val" id="win-score">0</span><span class="stat-box-label">Score</span></div>
+    <div class="stat-box"><span class="stat-box-val" id="win-stat2">0%</span><span class="stat-box-label" id="win-label2">Accuracy</span></div>
+    <div class="stat-box"><span class="stat-box-val" id="win-streak">0</span><span class="stat-box-label">Best Streak</span></div>
+  </div>
+  <div class="btn-row">
+    <button class="btn-secondary" onclick="showStart()">Menu</button>
+    <button class="result-btn-launch" onclick="launchGame()">Play Again</button>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════
+//  WORDLY WISE 3000 – BOOK 3 – ALL 15 LESSONS
+// ══════════════════════════════════════════════════
+const WW3_SETS = [
+  { name:"Lesson 1", title:"Monsters of the Deep", pairs:[
+    {word:"cylinder",def:"An object in the shape of a tube or pipe; may be solid or hollow"},
+    {word:"examine",def:"To look at closely"},
+    {word:"fatal",def:"Causing death"},
+    {word:"feature",def:"An important or special part of something; also any part of the face"},
+    {word:"grasp",def:"To take hold of something tightly; to understand something"},
+    {word:"jet",def:"A stream of liquid or gas forced at high speed through a small opening; also an airplane powered by a jet engine"},
+    {word:"marine",def:"Having to do with the ocean or with ships and boats"},
+    {word:"scar",def:"A mark on the skin left after a cut or wound has healed"},
+    {word:"tentacle",def:"A long, thin part growing from the head of some sea animals, used to hold things or move about"},
+    {word:"vessel",def:"A ship or large boat; anything hollow used to hold liquids"}
+  ]},
+  { name:"Lesson 2", title:"Up, Up, and Away", pairs:[
+    {word:"attract",def:"To bring or draw closer"},
+    {word:"crew",def:"A group of people who work together, especially on a ship or airplane"},
+    {word:"dangle",def:"To hang or swing loosely"},
+    {word:"drift",def:"To be carried along slowly by air or water; to move without purpose"},
+    {word:"event",def:"Something that happens; a planned activity or contest"},
+    {word:"launch",def:"To send into the air or water; to start something new"},
+    {word:"opposite",def:"Completely different; across from something else"},
+    {word:"reverse",def:"To turn or move backward; the opposite or back side of something"},
+    {word:"signal",def:"A sign that sends a message or warning; to send such a sign"},
+    {word:"steer",def:"To guide or control the direction of something"}
+  ]},
+  { name:"Lesson 3", title:"Roundup Time in Virginia", pairs:[
+    {word:"ambition",def:"A strong desire to succeed or achieve something"},
+    {word:"auction",def:"A public sale where goods go to the person who offers the most money"},
+    {word:"coast",def:"Land along the edge of a sea or ocean; to move without effort or power"},
+    {word:"current",def:"A flow of water, air, or electricity in one direction; happening now"},
+    {word:"frail",def:"Thin and weak; easily broken or damaged"},
+    {word:"intelligent",def:"Having or showing the ability to learn and understand quickly"},
+    {word:"novel",def:"A long written story; new and original, never seen before"},
+    {word:"resident",def:"A person who lives in a certain place"},
+    {word:"starve",def:"To suffer or die from lack of food; to be very hungry"},
+    {word:"volunteer",def:"To offer to do something without being asked or paid; a person who does this"}
+  ]},
+  { name:"Lesson 4", title:"Monarchs of the Air", pairs:[
+    {word:"average",def:"The result of adding numbers together and dividing by how many there are; ordinary or typical"},
+    {word:"border",def:"The line where one area ends and another begins; an edge or trim"},
+    {word:"cocoon",def:"A case spun by an insect larva to protect itself while changing into an adult"},
+    {word:"flutter",def:"To wave or flap quickly; to move with quick, light movements"},
+    {word:"moisture",def:"A small amount of water or other liquid in the air or on a surface"},
+    {word:"nectar",def:"A sweet liquid made by flowers that bees collect to make honey"},
+    {word:"process",def:"A series of steps or actions to make or do something; to prepare or treat"},
+    {word:"span",def:"The full length or reach from one end to the other; to stretch across"},
+    {word:"suitable",def:"Right or good for a certain purpose; fitting"},
+    {word:"timber",def:"Wood cut and prepared for building; trees grown for their wood"}
+  ]},
+  { name:"Lesson 5", title:"Amaze, Arctic & More", pairs:[
+    {word:"amaze",def:"To fill with great surprise or wonder"},
+    {word:"arctic",def:"Having to do with the area around the North Pole; extremely cold"},
+    {word:"court",def:"An open space surrounded by walls or buildings; a place where legal cases are heard"},
+    {word:"elect",def:"To choose by voting"},
+    {word:"interval",def:"A period of time between events; a space between two things"},
+    {word:"league",def:"A group of people, teams, or nations joined for a common purpose"},
+    {word:"limit",def:"The point beyond which someone or something cannot go; to set a boundary"},
+    {word:"milestone",def:"An important event or turning point; a stone marker showing distance"},
+    {word:"recreation",def:"An activity done for fun or relaxation during free time"},
+    {word:"tackle",def:"To deal with something difficult; equipment used for fishing; to grab and bring down in football"}
+  ]},
+  { name:"Lesson 6", title:"Doing It the Hard Way", pairs:[
+    {word:"chasm",def:"A deep opening or gap in the earth's surface"},
+    {word:"continent",def:"One of the seven main large landmasses of the earth"},
+    {word:"credit",def:"Praise or approval for doing something; permission to pay for something later"},
+    {word:"enable",def:"To make possible or give the ability to do something"},
+    {word:"foul",def:"Very unpleasant; against the rules of a sport; to break a rule"},
+    {word:"gust",def:"A sudden strong rush of wind"},
+    {word:"ordeal",def:"A very difficult or painful experience"},
+    {word:"plateau",def:"A large flat area of land higher than the surrounding land"},
+    {word:"rig",def:"To set up or prepare equipment; a large truck; a set of equipment for a special purpose"},
+    {word:"schedule",def:"A list of times when events are planned to happen; to plan for a certain time"}
+  ]},
+  { name:"Lesson 7", title:"Abracadabra!", pairs:[
+    {word:"act",def:"Something done; a performance; to perform or behave"},
+    {word:"additional",def:"Extra; more than what was first included"},
+    {word:"advice",def:"An opinion about what someone should do"},
+    {word:"crumple",def:"To press or crush into wrinkles; to collapse"},
+    {word:"fan",def:"A person who greatly admires someone; a device used to move air; to spread out like a fan"},
+    {word:"memorize",def:"To learn something so well you can recall it exactly from memory"},
+    {word:"mystify",def:"To puzzle or confuse completely; to bewilder"},
+    {word:"pause",def:"A short stop or rest; to stop briefly before continuing"},
+    {word:"transparent",def:"Allowing light to pass through so things on the other side can be clearly seen"},
+    {word:"vanish",def:"To disappear suddenly or completely"}
+  ]},
+  { name:"Lesson 8", title:"Danger: Hungry Plants", pairs:[
+    {word:"contain",def:"To hold or include within; to keep under control"},
+    {word:"digest",def:"To break down food in the stomach so the body can use it; to think something over carefully"},
+    {word:"finicky",def:"Very hard to please; fussy about details"},
+    {word:"habit",def:"Something done so often it becomes automatic; a regular way of acting"},
+    {word:"hinge",def:"A movable joint that allows a door or lid to open and close; to depend on"},
+    {word:"marsh",def:"Low, wet, soft land; a swamp or bog"},
+    {word:"nursery",def:"A room set aside for a young child; a place where plants are grown for sale"},
+    {word:"rely",def:"To trust or depend on someone or something"},
+    {word:"spine",def:"The backbone; a sharp, stiff point on an animal or plant"},
+    {word:"thrive",def:"To grow strong and healthy; to do very well"}
+  ]},
+  { name:"Lesson 9", title:"Bully Solutions", pairs:[
+    {word:"attitude",def:"The way a person thinks or feels about something; a way of acting that shows this"},
+    {word:"confess",def:"To admit to doing something wrong; to tell what one knows"},
+    {word:"defend",def:"To protect from harm or attack; to speak up for someone or something"},
+    {word:"gradual",def:"Happening little by little, slowly over time"},
+    {word:"hint",def:"A small clue that helps someone figure something out; to suggest without saying directly"},
+    {word:"individual",def:"A single person, animal, or thing; relating to one person or thing alone"},
+    {word:"malice",def:"A desire to harm or upset others; ill will"},
+    {word:"misery",def:"Great pain, unhappiness, or suffering"},
+    {word:"solution",def:"An answer to a problem; a liquid with something dissolved in it"},
+    {word:"survey",def:"To look at or study carefully; a set of questions used to gather information"}
+  ]},
+  { name:"Lesson 10", title:"Life's Ups and Downs", pairs:[
+    {word:"cable",def:"A thick, strong rope made of wires twisted together; a bundle of wires carrying electricity or signals"},
+    {word:"cathedral",def:"A large, important church; the main church of a bishop's area"},
+    {word:"convey",def:"To carry from one place to another; to communicate a message or feeling"},
+    {word:"device",def:"A tool or machine made for a specific purpose"},
+    {word:"freight",def:"Goods carried by a ship, truck, or train; the charge for carrying goods"},
+    {word:"landmark",def:"A well-known object that helps identify a place; an important event in history"},
+    {word:"method",def:"A way of doing something, especially a planned or orderly way"},
+    {word:"rod",def:"A thin, straight stick or bar; a fishing pole"},
+    {word:"shaft",def:"A long, thin pole or bar; a passage going straight down into the earth"},
+    {word:"structure",def:"Something built or constructed; the way something is put together or organized"}
+  ]},
+  { name:"Lesson 11", title:"Meet a Firefighter", pairs:[
+    {word:"diagram",def:"A drawing or chart that shows or explains something"},
+    {word:"frustrate",def:"To keep from carrying out a plan or reaching a goal; to cause upset or discouragement"},
+    {word:"graduate",def:"To finish a course of study and receive a diploma; a person who has done this"},
+    {word:"prank",def:"A playful trick or joke"},
+    {word:"primary",def:"First in importance; first in order"},
+    {word:"risk",def:"To take a chance on being hurt or losing something; the chance of getting hurt or suffering loss"},
+    {word:"stress",def:"To pay special attention to; a strain or pressure put on a person or thing"},
+    {word:"urge",def:"To speak strongly in favor of something; a strong feeling or wish to do something"},
+    {word:"vacant",def:"Having nothing or no one in it; empty; not occupied"},
+    {word:"vigorous",def:"Demanding strength or energy; very active and forceful"}
+  ]},
+  { name:"Lesson 12", title:"Adopt, Arouse & More", pairs:[
+    {word:"adopt",def:"To take a child into one's home and raise as one's own; to take up and make one's own"},
+    {word:"arouse",def:"To awaken from sleep; to excite or stir up a feeling"},
+    {word:"arrange",def:"To put in a certain order; to plan or prepare"},
+    {word:"cell",def:"A small room for a prisoner; a tiny unit of living matter; a small enclosed space"},
+    {word:"infection",def:"A disease or illness caused by germs"},
+    {word:"influence",def:"The power to cause change or bring about certain results; to have such an effect on"},
+    {word:"series",def:"A number of things that come one after another and are related in some way"},
+    {word:"severe",def:"Very serious or harsh; causing great pain or difficulty"},
+    {word:"shallow",def:"Not deep; lacking depth of thought or feeling"},
+    {word:"suspense",def:"A feeling of excitement or nervousness while waiting for something to happen"}
+  ]},
+  { name:"Lesson 13", title:"Carnival & Community", pairs:[
+    {word:"calendar",def:"A chart showing the days, weeks, and months of the year in order"},
+    {word:"carnival",def:"A fair or show with food stalls, parades, rides, and games"},
+    {word:"experience",def:"Knowledge or skill gained from doing things; something that happens to a person"},
+    {word:"govern",def:"To be in charge of; to control or rule"},
+    {word:"gulf",def:"A large area of ocean partly enclosed by land; a great distance between people or things"},
+    {word:"haste",def:"Speed in acting or moving; hurrying"},
+    {word:"nation",def:"A place with borders and its own leaders; a single country and its people"},
+    {word:"scatter",def:"To throw here and there; to spread about; to move quickly in different directions"},
+    {word:"surrender",def:"To give in or give up; to accept defeat"},
+    {word:"thrill",def:"A strong feeling of joy or excitement; to cause such a feeling"}
+  ]},
+  { name:"Lesson 14", title:"Cunning & Bold", pairs:[
+    {word:"bold",def:"Showing little or no fear; ready to take risks; daring"},
+    {word:"cunning",def:"Clever at tricking others; sly; cleverness used to fool or trick"},
+    {word:"deed",def:"Something done; an act; a paper that shows who owns a building or piece of land"},
+    {word:"doze",def:"To sleep lightly or nap"},
+    {word:"jagged",def:"Having sharp points and edges; rough and uneven"},
+    {word:"positive",def:"Certain; sure; trying to make things better; useful"},
+    {word:"respect",def:"To look up to; to have a high opinion of; a good opinion of the worth of something"},
+    {word:"responsible",def:"Being the cause of something; trustworthy and reliable"},
+    {word:"smuggle",def:"To carry in or bring out in a secret or illegal way"},
+    {word:"version",def:"An account of something that may differ from other accounts of the same event"}
+  ]},
+  { name:"Lesson 15", title:"Talents & Tournaments", pairs:[
+    {word:"division",def:"The act of dividing; one of the parts after something is divided; something that keeps parts apart"},
+    {word:"mental",def:"Having to do with the mind"},
+    {word:"outcome",def:"The way something ends; the final result"},
+    {word:"pastime",def:"Something done to pass the time pleasantly; a hobby or form of recreation"},
+    {word:"promote",def:"To raise to a higher rank or position; to encourage or support; to help bring about"},
+    {word:"rate",def:"To place in a certain class or at a certain level; a measurement of one thing compared to another"},
+    {word:"regret",def:"To feel sorry for something; a feeling of sadness or of being sorry"},
+    {word:"talent",def:"A skill for doing something well that comes naturally"},
+    {word:"theory",def:"An idea or opinion used to explain certain facts but not yet proved"},
+    {word:"tournament",def:"A series of contests in which individuals or teams play against each other to find a winner"}
+  ]}
+];
+
+let ALL_SETS = [...WW3_SETS];
+let selectedLessons = new Set();
+
+// ── STAR FIELD ──
+(function(){
+  const c=document.getElementById('starfield'),ctx=c.getContext('2d');
+  let stars=[];
+  function resize(){c.width=window.innerWidth;c.height=window.innerHeight;stars=Array.from({length:180},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.2+.2,a:Math.random(),speed:Math.random()*.3+.05}));}
+  function draw(){ctx.clearRect(0,0,c.width,c.height);stars.forEach(s=>{s.a+=s.speed*.01;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fillStyle=`rgba(200,215,255,${.3+.7*Math.abs(Math.sin(s.a))})`;ctx.fill();});requestAnimationFrame(draw);}
+  window.addEventListener('resize',resize);resize();draw();
+})();
+
+// ── LESSON LIST ──
+function buildLessonList(){
+  const list=document.getElementById('lesson-list');
+  list.innerHTML='';
+  ALL_SETS.forEach((s,i)=>{
+    const row=document.createElement('div');
+    row.className='lesson-row'+(selectedLessons.has(i)?' selected':'');
+    row.innerHTML=`<div class="lesson-check">${selectedLessons.has(i)?'✓':''}</div><div class="lesson-info"><span class="lesson-num">${s._custom?'📁 CUSTOM':s.name.toUpperCase()}</span><span class="lesson-title">${s.title||s.name}</span></div><span class="lesson-wcount">${s.pairs.length}w</span>`;
+    row.onclick=()=>toggleLesson(i);
+    list.appendChild(row);
+  });
+  updatePoolSummary();
+}
+
+function toggleLesson(i){
+  if(selectedLessons.has(i))selectedLessons.delete(i);else selectedLessons.add(i);
+  buildLessonList();
+}
+function selectAll(){ALL_SETS.forEach((_,i)=>selectedLessons.add(i));buildLessonList();}
+function clearAll(){selectedLessons.clear();buildLessonList();}
+
+function updatePoolSummary(){
+  const idx=[...selectedLessons];
+  const total=idx.reduce((s,i)=>s+ALL_SETS[i].pairs.length,0);
+  const choices=parseInt(document.getElementById('opt-choices').value)||4;
+  document.getElementById('pool-count').textContent=total;
+  document.getElementById('pool-sub').textContent=total===1?'word selected':'words selected';
+  if(idx.length===0){
+    document.getElementById('pool-lessons').textContent='Select at least one lesson to begin';
+  } else {
+    const names=idx.map(i=>ALL_SETS[i].name).join(' · ');
+    document.getElementById('pool-lessons').textContent=names;
+  }
+  const warn=document.getElementById('pool-warning');
+  warn.className='pool-warning'+(total>0&&total<choices?' show':'');
+  const btn=document.getElementById('launch-btn');
+  if(total===0){btn.disabled=true;btn.textContent='SELECT A LESSON →';}
+  else if(total<choices){btn.disabled=true;btn.textContent=`NEED ${choices}+ WORDS`;}
+  else{btn.disabled=false;btn.textContent=`LAUNCH — ${total} WORDS →`;}
+}
+
+// ── JSON IMPORT ──
+const jsonInput=document.getElementById('json-file-input');
+const jsonDrop=document.getElementById('json-drop');
+const jsonStatus=document.getElementById('json-status');
+
+jsonInput.addEventListener('change',e=>{if(e.target.files[0])loadJSONFile(e.target.files[0]);});
+jsonDrop.addEventListener('dragover',e=>{e.preventDefault();jsonDrop.classList.add('drag-over');});
+jsonDrop.addEventListener('dragleave',()=>jsonDrop.classList.remove('drag-over'));
+jsonDrop.addEventListener('drop',e=>{e.preventDefault();jsonDrop.classList.remove('drag-over');const f=e.dataTransfer.files[0];if(f)loadJSONFile(f);});
+
+function loadJSONFile(file){
+  const reader=new FileReader();
+  reader.onload=evt=>{
+    try{
+      const raw=JSON.parse(evt.target.result);
+      const loaded=parseJSONSets(raw,file.name);
+      // remove previous custom
+      for(let i=ALL_SETS.length-1;i>=0;i--){if(ALL_SETS[i]._custom){selectedLessons.delete(i);ALL_SETS.splice(i,1);}}
+      // re-map selectedLessons indices (they can't shift since we only had WW3 + custom)
+      const start=ALL_SETS.length;
+      ALL_SETS.push(...loaded);
+      loaded.forEach((_,j)=>selectedLessons.add(start+j));
+      buildLessonList();
+      showJSONStatus('ok',`✓ ${loaded.length} set${loaded.length>1?'s':''} · ${loaded.reduce((s,l)=>s+l.pairs.length,0)} words`);
+    }catch(err){showJSONStatus('err','✗ '+(err.message||'Invalid JSON'));}
+  };
+  reader.readAsText(file);
+}
+
+function parseJSONSets(raw,filename){
+  if(Array.isArray(raw)&&raw.length>0&&raw[0].pairs)return raw.map((s,i)=>normalizeSet(s,`Set ${i+1}`));
+  if(!Array.isArray(raw)&&raw&&raw.pairs)return[normalizeSet(raw,filename.replace(/\.json$/i,''))];
+  if(Array.isArray(raw)&&raw.length>0&&(raw[0].word||raw[0].term))return[normalizeSet({pairs:raw},filename.replace(/\.json$/i,''))];
+  throw new Error('Unrecognized format');
+}
+function normalizeSet(s,fb){
+  const name=s.name||fb,title=s.title||name;
+  let pairs=(s.pairs||s.words||[]).map((p,i)=>{
+    const w=p.word||p.term||p.front||p.question||Object.values(p)[0];
+    const d=p.def||p.definition||p.back||p.answer||Object.values(p)[1];
+    if(!w||!d)throw new Error(`Item ${i+1} missing word or definition`);
+    return{word:String(w).trim(),def:String(d).trim()};
+  });
+  if(pairs.length<3)throw new Error('Need at least 3 word pairs');
+  return{name,title,pairs,_custom:true};
+}
+function showJSONStatus(type,msg){jsonStatus.className='json-status '+type;jsonStatus.textContent=msg;}
+function downloadSample(e){
+  e.stopPropagation();e.preventDefault();
+  const sample=[{name:"Lesson 1",title:"My Word Set",pairs:[
+    {word:"photosynthesis",def:"The process plants use to make food from sunlight"},
+    {word:"erosion",def:"The wearing away of land by water, wind, or ice"},
+    {word:"habitat",def:"The natural home of an animal or plant"},
+    {word:"predator",def:"An animal that hunts other animals for food"},
+    {word:"adaptation",def:"A change that helps a living thing survive"},
+    {word:"ecosystem",def:"All living things in an area and their environment"}
+  ]}];
+  const blob=new Blob([JSON.stringify(sample,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='vocab-sample.json';a.click();
+}
+
+// ── GAME MODE ──
+let gameMode = 'classic'; // 'classic' | 'timed' | 'endless'
+
+function setMode(m) {
+  gameMode = m;
+  ['classic','timed','endless'].forEach(id => {
+    document.getElementById('mode-'+id).classList.toggle('active', id===m);
+  });
+  document.getElementById('opt-duration-wrap').style.display = m==='timed' ? '' : 'none';
+  document.getElementById('opt-lives-wrap').style.display   = m==='endless'||m==='timed' ? 'none' : '';
+}
+
+// ── GAME STATE ──
+let canvas,ctx2;
+let asteroids=[],particles=[];
+let score=0,lives=3,streak=0,bestStreak=0;
+let correct=0,totalAnswered=0;
+let currentQ=null,pairQueue=[],allPoolPairs=[];
+let gameRunning=false,paused=false;
+let animId=null,lastTime=0;
+let optChoices=4,speedMult=1.0;
+let hudH=0,level=1,levelTimer=0;
+// timed mode
+let timedDuration=120, timedRemaining=120, timedInterval=null;
+// endless mode
+let endlessRound=1, endlessPool=[], endlessDone=[];
+
+const SPEED_MAP={slow:.55,normal:1.0,fast:1.7};
+const ACOLORS=[['#7b6fe8','#a78bfa'],['#e87b3f','#f7a96a'],['#3fc8e8','#6af5ff'],['#e84f6e','#ff82a0'],['#3fe87b','#7affb0']];
+
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+// ── LAUNCH ──
+function launchGame(){
+  optChoices=parseInt(document.getElementById('opt-choices').value);
+  speedMult=SPEED_MAP[document.getElementById('opt-speed').value];
+  lives=parseInt(document.getElementById('opt-lives').value);
+  timedDuration=parseInt(document.getElementById('opt-duration').value);
+
+  const idx=[...selectedLessons];
+  allPoolPairs=idx.flatMap(i=>ALL_SETS[i].pairs);
+  if(allPoolPairs.length<optChoices)return;
+
+  score=0;streak=0;bestStreak=0;correct=0;totalAnswered=0;
+  asteroids=[];particles=[];level=1;levelTimer=0;paused=false;
+  if(timedInterval){clearInterval(timedInterval);timedInterval=null;}
+
+  // configure per mode
+  if(gameMode==='timed'){
+    timedRemaining=timedDuration;
+    pairQueue=shuffle([...allPoolPairs]); // will loop in nextQuestion
+  } else if(gameMode==='endless'){
+    endlessRound=1;
+    endlessPool=shuffle([...allPoolPairs]);
+    endlessDone=[];
+    pairQueue=[...endlessPool];
+  } else {
+    pairQueue=shuffle([...allPoolPairs]);
+  }
+
+  // set up HUD visibility
+  const isEndless = gameMode==='endless';
+  const isTimed   = gameMode==='timed';
+  document.getElementById('hud-timer-wrap').classList.toggle('show', isTimed);
+  document.getElementById('hud-lives-wrap').style.display = (isEndless||isTimed) ? 'none' : '';
+  document.getElementById('hud-left-wrap').style.display  = isEndless ? 'none' : '';
+  document.getElementById('round-badge').className = isEndless ? 'show' : '';
+
+  showScreen('game-screen');
+  canvas=document.getElementById('game-canvas');
+  ctx2=canvas.getContext('2d');
+  resizeCanvas();
+  window.addEventListener('resize',resizeCanvas);
+  hudH=document.getElementById('hud').offsetHeight+3;
+
+  if(isTimed){
+    updateTimerHUD();
+    timedInterval=setInterval(tickTimer,1000);
+  }
+
+  updateHUD();
+  nextQuestion();
+  if(animId)cancelAnimationFrame(animId);
+  gameRunning=true;lastTime=performance.now();
+  animId=requestAnimationFrame(loop);
+}
+
+function resizeCanvas(){canvas.width=window.innerWidth;canvas.height=window.innerHeight;}
+
+// ── TIMED TICK ──
+function tickTimer(){
+  if(!gameRunning||paused)return;
+  timedRemaining--;
+  updateTimerHUD();
+  if(timedRemaining<=0){
+    clearInterval(timedInterval);timedInterval=null;
+    endGame('timed-end');
+  }
+}
+
+function updateTimerHUD(){
+  const el=document.getElementById('hud-timer-val');
+  const m=Math.floor(timedRemaining/60);
+  const s=timedRemaining%60;
+  el.textContent=m+':'+(s<10?'0':'')+s;
+  el.className=timedRemaining<=10?'urgent':'';
+  // shrink timer bar as time runs out
+  const pct=(timedRemaining/timedDuration)*100;
+  document.getElementById('timer-bar').style.width=pct+'%';
+}
+
+// ── QUESTION ──
+function nextQuestion(){
+  if(gameMode==='timed'){
+    // in timed mode: refill queue when exhausted (loop the words)
+    if(pairQueue.length===0) pairQueue=shuffle([...allPoolPairs]);
+  } else if(gameMode==='endless'){
+    if(pairQueue.length===0){
+      // finished the pool — start a new round with the same words
+      endlessRound++;
+      endlessPool=shuffle([...allPoolPairs]);
+      pairQueue=[...endlessPool];
+      const rb=document.getElementById('round-badge');
+      rb.textContent=`Round ${endlessRound}`;
+      rb.className='show';
+    }
+  } else {
+    // classic: finishing queue means win
+    if(pairQueue.length===0){endGame('win');return;}
+  }
+
+  currentQ=pairQueue.shift();
+  document.getElementById('hud-question').textContent=currentQ.word;
+  if(gameMode!=='endless') document.getElementById('hud-left').textContent=pairQueue.length+1;
+  asteroids=[];
+  const distractors=shuffle(allPoolPairs.map(p=>p.def).filter(d=>d!==currentQ.def)).slice(0,optChoices-1);
+  spawnRow(shuffle([currentQ.def,...distractors]));
+}
+
+function spawnRow(choices){
+  const margin=70,totalW=canvas.width-margin*2,slotW=totalW/choices.length;
+  const BASE=speedMult*1.8; // base speed for bouncing
+  choices.forEach((def,i)=>{
+    const cp=ACOLORS[Math.floor(Math.random()*ACOLORS.length)];
+    // random angle pointing generally downward at first, but with enough horizontal
+    const angle=(Math.random()-.5)*Math.PI*.9 + Math.PI/2; // bias downward
+    const spd=BASE*(0.7+Math.random()*.6);
+    asteroids.push({
+      x:margin+slotW*i+slotW/2+(Math.random()-.5)*(slotW*.28),
+      y:hudH+30+Math.random()*60,
+      vx:Math.cos(angle)*spd,
+      vy:Math.sin(angle)*spd,
+      radius:52+Math.random()*14,def,isCorrect:def===currentQ.def,
+      colorA:cp[0],colorB:cp[1],
+      wobble:Math.random()*Math.PI*2,wobbleSpeed:.02+Math.random()*.02,
+      rotation:Math.random()*Math.PI*2,rotSpeed:(Math.random()-.5)*.015,
+      alpha:1,dying:false,flashTimer:0,
+      // slight jitter timer so asteroids that start touching don't lock
+      spawnGuard:8
+    });
+  });
+  // resolve any initial overlaps so asteroids don't spawn inside each other
+  resolveOverlaps();
+}
+
+// ── LOOP ──
+function loop(ts){
+  if(!gameRunning)return;
+  const dt=Math.min(ts-lastTime,50);lastTime=ts;
+  if(!paused)update(dt);
+  render();
+  animId=requestAnimationFrame(loop);
+}
+
+function update(dt){
+  levelTimer+=dt;
+  if(levelTimer>30000){level++;levelTimer=0;speedMult*=1.1;}
+
+  const live=asteroids.filter(a=>!a.dying);
+
+  // move + wall bounce
+  live.forEach(a=>{
+    a.wobble+=a.wobbleSpeed;
+    a.rotation+=a.rotSpeed;
+    if(a.spawnGuard>0){a.spawnGuard--;return;}
+    if(a.flashTimer>0)a.flashTimer-=dt;
+
+    a.x+=a.vx*(dt/16);
+    a.y+=a.vy*(dt/16);
+
+    // left / right walls
+    if(a.x-a.radius<0){a.x=a.radius;a.vx=Math.abs(a.vx);}
+    else if(a.x+a.radius>canvas.width){a.x=canvas.width-a.radius;a.vx=-Math.abs(a.vx);}
+
+    // top wall (below HUD)
+    if(a.y-a.radius<hudH){a.y=hudH+a.radius;a.vy=Math.abs(a.vy);}
+    // bottom wall
+    if(a.y+a.radius>canvas.height){a.y=canvas.height-a.radius;a.vy=-Math.abs(a.vy);}
+  });
+
+  // asteroid–asteroid elastic collisions (circle vs circle)
+  for(let i=0;i<live.length;i++){
+    for(let j=i+1;j<live.length;j++){
+      const a=live[i],b=live[j];
+      if(a.spawnGuard>0||b.spawnGuard>0)continue;
+      const dx=b.x-a.x, dy=b.y-a.y;
+      const dist=Math.sqrt(dx*dx+dy*dy);
+      const minDist=a.radius+b.radius;
+      if(dist<minDist&&dist>0){
+        // push apart so they don't overlap
+        const overlap=(minDist-dist)/2;
+        const nx=dx/dist, ny=dy/dist;
+        a.x-=nx*overlap; a.y-=ny*overlap;
+        b.x+=nx*overlap; b.y+=ny*overlap;
+
+        // elastic collision: equal-mass exchange of velocity along collision normal
+        const dvx=a.vx-b.vx, dvy=a.vy-b.vy;
+        const dot=dvx*nx+dvy*ny;
+        if(dot>0){ // only resolve if approaching
+          a.vx-=dot*nx; a.vy-=dot*ny;
+          b.vx+=dot*nx; b.vy+=dot*ny;
+          // nudge rotation on impact for visual feedback
+          a.rotSpeed=(Math.random()-.5)*.04;
+          b.rotSpeed=(Math.random()-.5)*.04;
+        }
+      }
+    }
+  }
+
+  // fade out dying asteroids
+  asteroids=asteroids.filter(a=>!(a.dying&&a.alpha<=0));
+  asteroids.forEach(a=>{if(a.dying)a.alpha=Math.max(0,a.alpha-dt/200);});
+
+  // (asteroids now bounce off all walls — no escape path)
+
+  // all cleared → next question handled by handleHit's setTimeout
+
+  particles.forEach(p=>{p.x+=p.vx*dt/16;p.y+=p.vy*dt/16;p.vy+=.08*dt/16;p.life-=dt;p.alpha=Math.max(0,p.life/p.maxLife);});
+  particles=particles.filter(p=>p.life>0);
+}
+
+function resolveOverlaps(){
+  // push spawned asteroids apart so they don't start overlapping
+  for(let iter=0;iter<5;iter++){
+    for(let i=0;i<asteroids.length;i++){
+      for(let j=i+1;j<asteroids.length;j++){
+        const a=asteroids[i],b=asteroids[j];
+        const dx=b.x-a.x,dy=b.y-a.y;
+        const dist=Math.sqrt(dx*dx+dy*dy)||0.01;
+        const minD=a.radius+b.radius;
+        if(dist<minD){
+          const push=(minD-dist)/2;
+          const nx=dx/dist,ny=dy/dist;
+          a.x-=nx*push;b.x+=nx*push;
+          a.y-=ny*push;b.y+=ny*push;
+        }
+      }
+    }
+  }
+}
+
+function render(){
+  ctx2.clearRect(0,0,canvas.width,canvas.height);
+  particles.forEach(drawParticle);
+  asteroids.forEach(drawAsteroid);
+}
+
+// ── DRAW ──
+function drawAsteroid(a){
+  ctx2.save();ctx2.globalAlpha=a.alpha;
+  ctx2.translate(a.x,a.y+Math.sin(a.wobble)*4);ctx2.rotate(a.rotation);
+  ctx2.beginPath();
+  for(let i=0;i<9;i++){const ang=(i/9)*Math.PI*2,r=a.radius*(1+Math.sin(i*7.3+a.wobble*.3)*.25);i===0?ctx2.moveTo(Math.cos(ang)*r,Math.sin(ang)*r):ctx2.lineTo(Math.cos(ang)*r,Math.sin(ang)*r);}
+  ctx2.closePath();
+  const g=ctx2.createRadialGradient(-a.radius*.3,-a.radius*.3,0,0,0,a.radius);
+  g.addColorStop(0,a.colorB+'dd');g.addColorStop(1,a.colorA+'99');
+  ctx2.fillStyle=g;ctx2.fill();
+  ctx2.strokeStyle=a.flashTimer>0?'#fff':a.colorB+'88';ctx2.lineWidth=a.flashTimer>0?3:1.5;ctx2.stroke();
+  ctx2.globalAlpha*=.25;
+  [[-.3,-.25,.14],[.25,.1,.09],[-.1,.3,.07]].forEach(([cx,cy,cr])=>{ctx2.beginPath();ctx2.arc(cx*a.radius,cy*a.radius,cr*a.radius,0,Math.PI*2);ctx2.fillStyle='#000';ctx2.fill();});
+  ctx2.globalAlpha=a.alpha;ctx2.rotate(-a.rotation);
+  const lines=wrapText(a.def.split(' '),a.radius*1.7,ctx2),lh=13,th=lines.length*lh;
+  ctx2.textAlign='center';ctx2.textBaseline='middle';ctx2.font='500 11px Inter,sans-serif';
+  ctx2.fillStyle='rgba(255,255,255,.95)';ctx2.shadowColor='#000';ctx2.shadowBlur=4;
+  lines.forEach((l,i)=>ctx2.fillText(l,0,-th/2+i*lh+lh/2));
+  ctx2.shadowBlur=0;ctx2.restore();
+}
+
+function wrapText(words,maxW,ctx){
+  const lines=[];let cur='';
+  words.forEach(w=>{const t=cur?cur+' '+w:w;if(ctx.measureText(t).width>maxW&&cur){lines.push(cur);cur=w;}else cur=t;});
+  if(cur)lines.push(cur);return lines;
+}
+
+function drawParticle(p){ctx2.save();ctx2.globalAlpha=p.alpha;ctx2.beginPath();ctx2.arc(p.x,p.y,p.r,0,Math.PI*2);ctx2.fillStyle=p.color;ctx2.fill();ctx2.restore();}
+
+// ── CLICK ──
+document.getElementById('game-canvas').addEventListener('click',e=>{
+  if(paused||!gameRunning)return;
+  const rect=canvas.getBoundingClientRect(),mx=e.clientX-rect.left,my=e.clientY-rect.top;
+  for(let i=asteroids.length-1;i>=0;i--){
+    const a=asteroids[i];if(a.dying)continue;
+    const dx=mx-a.x,dy=my-(a.y+Math.sin(a.wobble)*4);
+    if(Math.sqrt(dx*dx+dy*dy)<=a.radius*1.1){handleHit(a);break;}
+  }
+});
+
+function handleHit(a){
+  totalAnswered++;
+  if(a.isCorrect){
+    streak++;correct++;if(streak>bestStreak)bestStreak=streak;
+    const pts=100+(streak>1?(streak-1)*25:0);score+=pts;
+    explode(a,true);a.dying=true;
+    showFeedback(streak>2?`🔥 x${streak}!`:`+${pts}`,'#4fffb0');
+    if(streak>1)showStreak(streak);
+    asteroids.forEach(b=>{if(b!==a&&!b.dying){b.dying=true;explode(b,false);}});
+    currentQ=null;
+    updateHUD();
+    setTimeout(nextQuestion,500);
+  }else{
+    streak=0;a.flashTimer=300;
+    showFeedback('✗ MISS','#ff4f6a');
+    if(gameMode==='classic') loseLife();
+    const ca=asteroids.find(b=>b.isCorrect&&!b.dying);if(ca)ca.flashTimer=600;
+    updateHUD();
+  }
+}
+
+function explode(a,good){
+  for(let i=0;i<(good?22:10);i++){
+    const ang=Math.random()*Math.PI*2,spd=1+Math.random()*(good?4:2);
+    particles.push({x:a.x,y:a.y,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd-(good?1:0),r:1.5+Math.random()*(good?3.5:2),color:good?a.colorB:'#ff4f6a',life:400+Math.random()*400,maxLife:800,alpha:1});
+  }
+}
+
+function loseLife(){
+  if(gameMode==='endless'||gameMode==='timed')return; // no lives in these modes
+  lives--;streak=0;if(lives<=0)endGame('lose');
+}
+
+function updateHUD(){
+  document.getElementById('hud-score').textContent=score;
+  if(gameMode==='classic'){
+    document.getElementById('hud-lives').textContent='♥'.repeat(Math.max(0,lives))+'♡'.repeat(Math.max(0,3-lives));
+  }
+  if(gameMode==='timed') updateTimerHUD();
+}
+
+function showFeedback(msg,color){const el=document.getElementById('feedback');el.textContent=msg;el.style.color=color;el.className='';void el.offsetWidth;el.className='show';}
+function showStreak(n){const el=document.getElementById('streak-badge');el.textContent=`🔥 ${n} streak`;el.className='';void el.offsetWidth;el.className='show';setTimeout(()=>el.className='',2000);}
+function togglePause(){
+  paused=!paused;
+  document.getElementById('pause-overlay').className=paused?'show':'';
+  if(gameMode==='timed'){
+    if(paused){
+      if(timedInterval){clearInterval(timedInterval);timedInterval=null;}
+    } else {
+      timedInterval=setInterval(tickTimer,1000);
+    }
+  }
+}
+
+function endGame(reason){
+  gameRunning=false;
+  window.removeEventListener('resize',resizeCanvas);
+  if(timedInterval){clearInterval(timedInterval);timedInterval=null;}
+  const acc=totalAnswered>0?Math.round((correct/totalAnswered)*100):0;
+
+  if(reason==='win'){
+    document.getElementById('win-title').textContent='ALL CLEAR!';
+    document.getElementById('win-sub').textContent='You blasted every word!';
+    document.getElementById('win-score').textContent=score;
+    document.getElementById('win-stat2').textContent=acc+'%';
+    document.getElementById('win-label2').textContent='Accuracy';
+    document.getElementById('win-streak').textContent=bestStreak;
+    showScreen('win-screen');
+  } else if(reason==='timed-end'){
+    document.getElementById('win-title').textContent='TIME\'S UP!';
+    document.getElementById('win-sub').textContent='Here\'s how you did:';
+    document.getElementById('win-score').textContent=score;
+    document.getElementById('win-stat2').textContent=correct;
+    document.getElementById('win-label2').textContent='Correct';
+    document.getElementById('win-streak').textContent=bestStreak;
+    showScreen('win-screen');
+  } else {
+    document.getElementById('go-title').textContent='GAME OVER';
+    document.getElementById('go-sub').textContent='Better luck next time!';
+    document.getElementById('go-score').textContent=score;
+    document.getElementById('go-correct').textContent=correct;
+    document.getElementById('go-streak').textContent=bestStreak;
+    showScreen('gameover-screen');
+  }
+}
+
+function showStart(){
+  gameRunning=false;
+  if(animId)cancelAnimationFrame(animId);
+  if(timedInterval){clearInterval(timedInterval);timedInterval=null;}
+  showScreen('start-screen');
+  buildLessonList();
+}
+function showScreen(id){['start-screen','game-screen','gameover-screen','win-screen'].forEach(s=>{document.getElementById(s).className='screen'+(s===id?'':' hidden');});}
+
+// ── init ──
+buildLessonList();
+</script>
+</body>
+</html>
