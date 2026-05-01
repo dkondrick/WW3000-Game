@@ -770,7 +770,7 @@ function nextQuestion(){
 
 function spawnRow(choices){
   const margin=70,totalW=canvas.width-margin*2,slotW=totalW/choices.length;
-  const MAX_SPD = 4.5;
+  const MAX_SPD = 7.0;
   const BASE=Math.min(speedMult*1.8, MAX_SPD);
   choices.forEach((def,i)=>{
     const cp=ACOLORS[Math.floor(Math.random()*ACOLORS.length)];
@@ -807,7 +807,7 @@ function update(dt){
   levelTimer+=dt;
   if(levelTimer>30000){
     level++;levelTimer=0;
-    const maxSpeed=SPEED_MAP[document.getElementById('opt-speed').value]*2.0;
+    const maxSpeed=SPEED_MAP[document.getElementById('opt-speed').value]*3.5;
     speedMult=Math.min(speedMult*1.1, maxSpeed);
   }
 
