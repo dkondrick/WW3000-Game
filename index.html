@@ -770,12 +770,12 @@ function nextQuestion(){
 
 function spawnRow(choices){
   const margin=70,totalW=canvas.width-margin*2,slotW=totalW/choices.length;
-  const BASE=speedMult*1.8; // base speed for bouncing
+  const MAX_SPD = 4.5;
+  const BASE=Math.min(speedMult*1.8, MAX_SPD);
   choices.forEach((def,i)=>{
     const cp=ACOLORS[Math.floor(Math.random()*ACOLORS.length)];
-    // random angle pointing generally downward at first, but with enough horizontal
-    const angle=(Math.random()-.5)*Math.PI*.9 + Math.PI/2; // bias downward
-    const spd=BASE*(0.7+Math.random()*.6);
+    const angle=(Math.random()-.5)*Math.PI*.9 + Math.PI/2;
+    const spd=Math.min(BASE*(0.7+Math.random()*.6), MAX_SPD);
     asteroids.push({
       x:margin+slotW*i+slotW/2+(Math.random()-.5)*(slotW*.28),
       y:hudH+30+Math.random()*60,
@@ -805,7 +805,11 @@ function loop(ts){
 
 function update(dt){
   levelTimer+=dt;
-  if(levelTimer>30000){level++;levelTimer=0;speedMult*=1.1;}
+  if(levelTimer>30000){
+    level++;levelTimer=0;
+    const maxSpeed=SPEED_MAP[document.getElementById('opt-speed').value]*2.0;
+    speedMult=Math.min(speedMult*1.1, maxSpeed);
+  }
 
   const live=asteroids.filter(a=>!a.dying);
 
